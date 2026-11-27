@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ListTodo, NotebookPen, Play, Plus, RotateCcw, X } from 'lucide-react'
+import { ListChecks, ListTodo, NotebookPen, Play, Plus, RotateCcw, X } from 'lucide-react'
 import type { Area } from '../../types'
 import { addTask, carryOver, patchTask, removeTask, startTimer, useApp } from '../../store'
 import { fmtDur, minToHHMM, todayKey } from '../../lib/dates'
 import { AREAS, AREA_ORDER, DURATIONS } from '../../lib/meta'
-import { AutoTextarea, Card, Check, Empty, Modal, IconBtn, Item, List, Progress, cx, ease } from '../../components/ui'
+import { NotesEditor, checklistCount } from '../../components/NotesEditor'
+import { Card, Check, Empty, Modal, IconBtn, Item, List, Progress, cx, ease } from '../../components/ui'
 
 export function TodoCard({ date }: { date: string }) {
   const s = useApp()
@@ -104,11 +105,23 @@ export function TodoCard({ date }: { date: string }) {
                   </span>
                   {t.area !== 'pessoal' && <span style={{ color: AREAS[t.area].color }}>{AREAS[t.area].label}</span>}
                   {focus[t.id] >= 1 && <span>{fmtDur(focus[t.id])} de foco</span>}
-                  {t.notes?.trim() && (
-                    <span className="todo-has-notes">
-                      <NotebookPen size={12} /> anotações
-                    </span>
-                  )}
+                  {t.notes?.trim() &&
+                    (() => {
+                      const c = checklistCount(t.notes)
+                      return (
+                        <span className="todo-has-notes">
+                          {c.total ? (
+                            <>
+                              <ListChecks size={12} /> {c.done}/{c.total}
+                            </>
+                          ) : (
+                            <>
+                              <NotebookPen size={12} /> anotações
+                            </>
+                          )}
+                        </span>
+                      )
+                    })()}
                 </div>
               </div>
               <div className="todo-actions">
@@ -136,14 +149,7 @@ export function TodoCard({ date }: { date: string }) {
               onChange={(e) => patchTask(open.id, { title: e.target.value })}
               onBlur={(e) => !e.target.value.trim() && patchTask(open.id, { title: 'Tarefa sem título' })}
             />
-            <AutoTextarea
-              className="task-notes"
-              minRows={10}
-              value={open.notes ?? ''}
-              onChange={(v) => patchTask(open.id, { notes: v })}
-              placeholder="Escreva aqui o que quiser sobre esta tarefa…"
-              ariaLabel="Anotações da tarefa"
-            />
+            <NotesEditor value={open.notes ?? ''} onChange={(v) => patchTask(open.id, { notes: v })} placeholder="Escreva aqui o que quiser sobre esta tarefa…" />
             <div className="form-actions" style={{ marginTop: 0 }}>
               <span />
               <button type="button" className="btn" onClick={() => setEditing(null)}>

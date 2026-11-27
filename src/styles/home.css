@@ -965,3 +965,70 @@
   line-height: 1.6;
   min-height: 240px;
 }
+
+/* ============ Bloco de notas com checkboxes ============ */
+.notes-editor {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  transition: border-color 0.18s;
+}
+.notes-editor:focus-within {
+  border-color: var(--line-strong);
+}
+.notes-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.notes-toolbar .btn.on {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+.notes-lines {
+  min-height: 260px;
+  padding: 10px 13px 14px;
+  cursor: text;
+}
+.nline {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.nline textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  padding: 3px 0;
+  font-size: 15.5px;
+  line-height: 1.55;
+  display: block;
+}
+.nline textarea::placeholder {
+  color: var(--ink-3);
+}
+.nline.check-line {
+  padding: 2px 0;
+}
+.nline .check {
+  margin-top: 4px;
+  width: 20px;
+  height: 20px;
+}
+.nline.done textarea {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  transition: color 0.3s;
+}
+@media (max-width: 720px) {
+  .nline textarea {
+    font-size: 16px;
+  }
+}
