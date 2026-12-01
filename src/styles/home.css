@@ -68,7 +68,8 @@
   .todo-card {
     order: 2;
   }
-  .summary {
+  .summary,
+  .note {
     order: 3;
   }
   .sched {

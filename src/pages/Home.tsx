@@ -4,7 +4,7 @@ import { CalendarDays, Target } from 'lucide-react'
 import { dayStats, focusByDate, setDayNote, useApp, type DayStats } from '../store'
 import { addDays, fmtDur, fmtHours, fmtShort, greeting, lastDays, todayKey, weekdayInitial } from '../lib/dates'
 import { TopBar, useNow } from '../components/shell'
-import { Bars, Card, DateNav, IconBtn, Num, Ring, spring } from '../components/ui'
+import { AutoTextarea, Bars, Card, DateNav, IconBtn, Num, Ring, spring } from '../components/ui'
 import { TimerCard } from './home/TimerCard'
 import { TodoCard } from './home/TodoCard'
 import { ScheduleCard } from './home/ScheduleCard'
@@ -181,6 +181,15 @@ export default function Home({ date, setDate }: { date: string; setDate: (d: str
         <div className="col col-b">
           <TodoCard date={date} />
           <SummaryCard st={st} goal={s.settings.focusGoal} />
+          <Card className="note" title="Reflexão do dia">
+            <AutoTextarea
+              className="plain"
+              minRows={3}
+              value={note?.note ?? ''}
+              onChange={(v) => setDayNote(date, { note: v })}
+              placeholder="Como foi o dia? O que funcionou, o que travou, o que muda amanhã…"
+            />
+          </Card>
         </div>
         <div className="col col-c">
           <ScheduleCard date={date} />
