@@ -14,6 +14,7 @@
   --c-saude: #5f7446;
   --c-arte: #586a8f;
   --c-pessoal: #857d6d;
+  --c-work: #3d6fb6;
   --scrim: rgba(42, 42, 40, 0.38);
   --r-lg: 20px;
   --r-md: 13px;
@@ -39,6 +40,7 @@
   --c-saude: #a3b986;
   --c-arte: #9aabd0;
   --c-pessoal: #a39c8c;
+  --c-work: #79a3e6;
   --scrim: rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }

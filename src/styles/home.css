@@ -1262,7 +1262,7 @@
   background: var(--accent);
 }
 .kind-bar .work {
-  background: var(--ink-3);
+  background: var(--c-work);
 }
 .kind-split {
   display: flex;
@@ -1291,13 +1291,13 @@
   background: var(--accent);
 }
 .kd.work {
-  background: var(--ink-3);
+  background: var(--c-work);
 }
 .sched-strips i.work {
-  background: var(--ink-3);
+  background: var(--c-work);
 }
 .sched-legend i.work {
-  background: var(--ink-3);
+  background: var(--c-work);
   margin-left: 6px;
 }
 
