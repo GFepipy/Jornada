@@ -4,12 +4,13 @@ import { CalendarDays, Target } from 'lucide-react'
 import { dayStats, focusByDate, setDayNote, useApp, type DayStats } from '../store'
 import { addDays, fmtDur, fmtHours, fmtShort, greeting, lastDays, todayKey, weekdayInitial } from '../lib/dates'
 import { TopBar, useNow } from '../components/shell'
-import { AutoTextarea, Bars, Card, DateNav, IconBtn, Num, Ring, spring } from '../components/ui'
+import { Bars, Card, DateNav, IconBtn, Num, Ring, spring } from '../components/ui'
 import { TimerCard } from './home/TimerCard'
 import { TodoCard } from './home/TodoCard'
 import { ScheduleCard } from './home/ScheduleCard'
 import { CalendarCard } from './home/CalendarCard'
 import { HabitsCard } from './home/HabitsCard'
+import { GoalsCard } from './home/GoalsCard'
 
 /** Ícone no menu do topo que expande o calendário completo. */
 function CalendarButton({ date, setDate, focusMap }: { date: string; setDate: (d: string) => void; focusMap: Record<string, number> }) {
@@ -175,15 +176,7 @@ export default function Home({ date, setDate }: { date: string; setDate: (d: str
         <div className="col col-a">
           <TimerCard date={date} />
           <HabitsCard date={date} />
-          <Card className="note" title="Reflexão do dia">
-            <AutoTextarea
-              className="plain"
-              minRows={3}
-              value={note?.note ?? ''}
-              onChange={(v) => setDayNote(date, { note: v })}
-              placeholder="Como foi o dia? O que funcionou, o que travou, o que muda amanhã…"
-            />
-          </Card>
+          <GoalsCard date={date} />
         </div>
         <div className="col col-b">
           <TodoCard date={date} />

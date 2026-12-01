@@ -34,6 +34,13 @@ export interface DayNote {
   note: string
 }
 
+export interface Goal {
+  id: string
+  text: string
+  done: boolean
+  area: Area
+}
+
 export interface Settings {
   name: string
   theme: Theme
@@ -141,6 +148,8 @@ export interface AppState {
   habits: Habit[]
   habitLog: Record<string, string[]>
   dayNotes: Record<string, DayNote>
+  /** metas por período: "S:2026-11-30" (semana, chave = segunda-feira) ou "M:2026-11" (mês) */
+  goals: Record<string, Goal[]>
   gafero: { projects: Project[]; library: LibItem[] }
   health: Record<string, HealthDay>
   art: { items: ArtItem[]; ideas: Idea[]; projects: ArtProject[] }

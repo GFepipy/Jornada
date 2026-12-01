@@ -1,3 +1,4 @@
+import { GoalsCard } from './home/GoalsCard'
 import { useState } from 'react'
 import { Dumbbell, Plus, X } from 'lucide-react'
 import type { WorkoutType } from '../types'
@@ -208,6 +209,7 @@ export default function Health({ date, setDate }: { date: string; setDate: (d: s
               </span>
             </div>
           </Card>
+          <GoalsCard date={date} area="saude" />
         </div>
       </div>
     </>

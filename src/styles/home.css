@@ -80,7 +80,7 @@
   .habits {
     order: 6;
   }
-  .note {
+  .goals {
     order: 7;
   }
   .intention input {
@@ -1030,5 +1030,100 @@
 @media (max-width: 720px) {
   .nline textarea {
     font-size: 16px;
+  }
+}
+
+/* ============ Metas da semana e do mês ============ */
+.goals .card-head h2 {
+  flex: none;
+}
+.goals-period {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px -6px 8px;
+}
+.goals-label {
+  position: relative;
+  text-align: center;
+  font-size: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.goals-label strong {
+  font-weight: 600;
+}
+.goals-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.goals-progress .progress {
+  flex: 1;
+}
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.goal-text {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  padding: 2px 0;
+  font-size: 15px;
+  transition: color 0.3s;
+}
+.goal.done .goal-text {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.goal-area {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.goal .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+@media (hover: hover) {
+  .goal .icon-btn {
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .goal:hover .icon-btn,
+  .goal:focus-within .icon-btn {
+    opacity: 1;
+  }
+}
+.goals-add {
+  grid-template-columns: minmax(0, 1fr) 104px 40px;
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .goals-add {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .goals-add .input {
+    grid-column: 1 / -1;
+  }
+}
+.goals-add.single {
+  grid-template-columns: minmax(0, 1fr) 40px;
+}
+@media (max-width: 720px) {
+  .goals-add.single .input {
+    grid-column: auto;
+  }
+  .goals-add.single {
+    grid-template-columns: minmax(0, 1fr) 44px;
   }
 }

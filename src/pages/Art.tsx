@@ -1,3 +1,4 @@
+import { GoalsCard } from './home/GoalsCard'
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, ExternalLink, Film, Gamepad2, Landmark, Lightbulb, Music, Plus, Shapes, Sparkles, Tv, X } from 'lucide-react'
@@ -44,6 +45,10 @@ export default function Art() {
           <span>{a.ideas.length === 1 ? 'ideia guardada' : 'ideias guardadas'}</span>
         </div>
       </div>
+      <div className="page-goals">
+        <GoalsCard date={todayKey()} area="arte" />
+      </div>
+
       <div className="subnav">
         <Seg<View>
           value={view}

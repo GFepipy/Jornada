@@ -1,3 +1,4 @@
+import { GoalsCard } from './home/GoalsCard'
 import { useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, CalendarPlus, Check as CheckIcon, Copy, ExternalLink, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
@@ -88,6 +89,10 @@ export default function Gafero() {
                 <strong className="serif num">{g.library.length}</strong>
                 <span>{g.library.length === 1 ? 'item na biblioteca' : 'itens na biblioteca'}</span>
               </div>
+            </div>
+
+            <div className="page-goals">
+              <GoalsCard date={todayKey()} area="gafero" />
             </div>
 
             <div className="subnav">

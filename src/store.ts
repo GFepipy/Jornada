@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { AppState, Area, HealthDay, Task } from './types'
+import type { AppState, Area, Goal, HealthDay, Task } from './types'
 import { addDays, dateKey, nowMinutes, parseKey, todayKey, uid } from './lib/dates'
 
 const KEY = 'jornada:v1'
@@ -14,6 +14,7 @@ const defaults = (): AppState => ({
   habits: [],
   habitLog: {},
   dayNotes: {},
+  goals: {},
   gafero: { projects: [], library: [] },
   health: {},
   art: { items: [], ideas: [], projects: [] },
@@ -38,6 +39,7 @@ export function normalize(raw: unknown): AppState {
     habits: r.habits ?? [],
     habitLog: r.habitLog ?? {},
     dayNotes: r.dayNotes ?? {},
+    goals: r.goals ?? {},
     health: r.health ?? {},
   }
 }
@@ -292,4 +294,48 @@ export function dayStats(s: AppState, date: string, focusMin: number): DayStats 
     score: active ? parts.reduce((a, b) => a + b, 0) / parts.length : 0,
     active,
   }
+}
+
+/* ================= Metas da semana e do mês ================= */
+
+export type GoalScope = 'semana' | 'mes'
+
+/** Segunda-feira da semana que contém a data. */
+export const weekStart = (date: string) => {
+  const d = parseKey(date)
+  return addDays(date, -((d.getDay() + 6) % 7))
+}
+export const periodKey = (scope: GoalScope, date: string) => (scope === 'semana' ? `S:${weekStart(date)}` : `M:${date.slice(0, 7)}`)
+/** Data de referência do período anterior/seguinte. */
+export const shiftPeriod = (scope: GoalScope, date: string, n: number) => {
+  if (scope === 'semana') return addDays(weekStart(date), 7 * n)
+  const d = parseKey(date)
+  return dateKey(new Date(d.getFullYear(), d.getMonth() + n, 1))
+}
+
+export function addGoal(key: string, text: string, area: Area = 'pessoal') {
+  const t = text.trim()
+  if (!t) return
+  update((s) => void (s.goals[key] = [...(s.goals[key] ?? []), { id: uid(), text: t, done: false, area }]))
+}
+export function patchGoal(key: string, id: string, patch: Partial<Goal>) {
+  update((s) => {
+    const g = s.goals[key]?.find((x) => x.id === id)
+    if (g) Object.assign(g, patch)
+  })
+}
+export function removeGoal(key: string, id: string) {
+  update((s) => {
+    s.goals[key] = (s.goals[key] ?? []).filter((x) => x.id !== id)
+    if (!s.goals[key].length) delete s.goals[key]
+  })
+}
+/** Copia para o período atual as metas não concluídas do período anterior. */
+export function carryGoals(from: string, to: string, area?: Area) {
+  update((s) => {
+    const pending = (s.goals[from] ?? []).filter((g) => !g.done && (!area || g.area === area))
+    const have = new Set((s.goals[to] ?? []).map((g) => g.text))
+    const add = pending.filter((g) => !have.has(g.text)).map((g) => ({ ...g, id: uid() }))
+    if (add.length) s.goals[to] = [...(s.goals[to] ?? []), ...add]
+  })
 }
