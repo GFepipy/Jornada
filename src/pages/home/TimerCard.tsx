@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, Pause, Play, X } from 'lucide-react'
-import { focusMs, startTimer, stopTimer, update, useApp } from '../../store'
+import { focusMs, kindOf, setTimerKind, startTimer, stopTimer, update, useApp } from '../../store'
+import type { WorkKind } from '../../types'
 import { fmtClock, fmtDur, fmtTime, todayKey } from '../../lib/dates'
 import { useNow } from '../../components/shell'
-import { Card, IconBtn, Item, List, Progress, cx, ease } from '../../components/ui'
+import { Card, IconBtn, Item, List, Seg, cx, ease } from '../../components/ui'
+
+export const KINDS: Record<WorkKind, { label: string; hint: string }> = {
+  deep: { label: 'Deep work', hint: 'Foco profundo numa coisa só, sem interrupções.' },
+  work: { label: 'Trabalho', hint: 'Reuniões, e-mails, mensagens, tarefas leves.' },
+}
 
 /** Dígitos com largura fixa; cada dígito que muda desliza de leve. */
 function Digits({ text }: { text: string }) {
@@ -34,6 +40,9 @@ export function TimerCard({ date }: { date: string }) {
   const [open, setOpen] = useState(false)
 
   const total = focusMs(s, date, now)
+  const deep = focusMs(s, date, now, 'deep')
+  const work = total - deep
+  const kind = kindOf(s.timer)
   const goal = s.settings.focusGoal * 60000
   const pct = Math.round((total / goal) * 100)
   const left = Math.max(0, goal - total)
@@ -47,7 +56,7 @@ export function TimerCard({ date }: { date: string }) {
       ? 'Total registrado neste dia'
       : 'Nenhum foco registrado neste dia'
     : running
-      ? `Em foco há ${fmtClock(now - s.timer.startedAt!)}`
+      ? `${KINDS[kind].label} há ${fmtClock(now - s.timer.startedAt!)}`
       : total
         ? 'Em pausa — o total do dia continua guardado'
         : 'Aperte play quando começar a trabalhar'
@@ -78,15 +87,34 @@ export function TimerCard({ date }: { date: string }) {
         )}
       </div>
 
+      {isToday && (
+        <div className="timer-kind">
+          <Seg<WorkKind> small value={kind} onChange={setTimerKind} options={[{ value: 'deep', label: KINDS.deep.label }, { value: 'work', label: KINDS.work.label }]} />
+          <span>{KINDS[kind].hint}</span>
+        </div>
+      )}
+
       <p className="timer-status">
         {running && isToday && <i className="live" />}
         {status}
       </p>
 
-      <Progress value={total / goal} color={running && isToday ? 'var(--accent)' : undefined} />
+      <div className="kind-bar" role="progressbar" aria-valuenow={Math.min(100, pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso da meta de horas">
+        <i className="deep" style={{ width: `${Math.min(1, deep / goal) * 100}%` }} />
+        <i className="work" style={{ width: `${Math.max(0, Math.min(1, total / goal) - Math.min(1, deep / goal)) * 100}%` }} />
+      </div>
       <div className="timer-meta num">
         <span>{pct}% da meta</span>
         <span>{left > 0 ? `faltam ${fmtDur(Math.ceil(left / 60000))}` : 'meta do dia batida'}</span>
+      </div>
+      <div className="kind-split num">
+        <span>
+          <i className="kd deep" /> Deep work <strong>{fmtDur(deep / 60000)}</strong>
+        </span>
+        <span>
+          <i className="kd work" /> Trabalho <strong>{fmtDur(work / 60000)}</strong>
+        </span>
+        {total > 0 && <span className="muted">{Math.round((deep / total) * 100)}% em deep work</span>}
       </div>
 
       {isToday && (
@@ -127,6 +155,7 @@ export function TimerCard({ date }: { date: string }) {
                     <span>
                       {fmtTime(x.start)} – {fmtTime(x.end)}
                     </span>
+                    <i className={cx('kd', kindOf(x))} title={KINDS[kindOf(x)].label} />
                     <span className="grow session-task">{taskTitle(x.taskId) ?? ''}</span>
                     <strong>{fmtDur(Math.max(1, (x.end - x.start) / 60000))}</strong>
                     <IconBtn label="Excluir sessão" onClick={() => update((st) => void (st.sessions = st.sessions.filter((y) => y.id !== x.id)))}>

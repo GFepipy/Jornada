@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ListChecks, ListTodo, NotebookPen, Play, Plus, RotateCcw, X } from 'lucide-react'
+import { ListChecks, ListTodo, Maximize2, Minimize2, NotebookPen, Play, Plus, RotateCcw, X } from 'lucide-react'
 import type { Area } from '../../types'
 import { addTask, carryOver, patchTask, removeTask, startTimer, useApp } from '../../store'
-import { fmtDur, minToHHMM, todayKey } from '../../lib/dates'
+import { fmtDur, fmtShort, minToHHMM, relativeDay, todayKey } from '../../lib/dates'
 import { AREAS, AREA_ORDER, DURATIONS } from '../../lib/meta'
 import { NotesEditor, checklistCount } from '../../components/NotesEditor'
 import { Card, Check, Empty, Modal, IconBtn, Item, List, Progress, cx, ease } from '../../components/ui'
@@ -19,6 +19,18 @@ export function TodoCard({ date }: { date: string }) {
 
   const tasks = useMemo(() => s.tasks.filter((t) => t.date === date).sort((a, b) => a.start - b.start), [s.tasks, date])
   const open = s.tasks.find((t) => t.id === editing) ?? null
+  const [full, setFull] = useState(() => {
+    try {
+      return localStorage.getItem('jornada:notes-full') === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem('jornada:notes-full', full ? '1' : '0')
+    } catch {}
+  }, [full])
   const done = tasks.filter((t) => t.done).length
   const overdue = isToday ? s.tasks.filter((t) => t.date < today && !t.done).length : 0
 
@@ -139,9 +151,31 @@ export function TodoCard({ date }: { date: string }) {
         ))}
       </List>
 
-      <Modal open={!!open} onClose={() => setEditing(null)} title="Anotações" wide>
+      <Modal
+        open={!!open}
+        onClose={() => setEditing(null)}
+        title="Anotações"
+        wide
+        full={full}
+        head={
+          open && (
+            <nav className="crumbs" aria-label="Localização">
+              <span>Início</span>
+              <span className="crumb-sep">/</span>
+              <span>Tarefas de {(relativeDay(open.date) ?? fmtShort(open.date)).toLowerCase()}</span>
+              <span className="crumb-sep">/</span>
+              <span className="crumb-cur">{open.title || 'Tarefa sem título'}</span>
+            </nav>
+          )
+        }
+        actions={
+          <IconBtn label={full ? 'Sair da tela cheia' : 'Tela cheia'} onClick={() => setFull(!full)}>
+            {full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </IconBtn>
+        }
+      >
         {open && (
-          <div className="stack">
+          <div className="task-sheet">
             <input
               className="big-title serif"
               value={open.title}
@@ -149,7 +183,7 @@ export function TodoCard({ date }: { date: string }) {
               onChange={(e) => patchTask(open.id, { title: e.target.value })}
               onBlur={(e) => !e.target.value.trim() && patchTask(open.id, { title: 'Tarefa sem título' })}
             />
-            <NotesEditor value={open.notes ?? ''} onChange={(v) => patchTask(open.id, { notes: v })} placeholder="Escreva aqui o que quiser sobre esta tarefa…" />
+            <NotesEditor key={open.id} value={open.notes ?? ''} onChange={(v) => patchTask(open.id, { notes: v })} placeholder="Escreva aqui o que quiser sobre esta tarefa…" />
             <div className="form-actions" style={{ marginTop: 0 }}>
               <span />
               <button type="button" className="btn" onClick={() => setEditing(null)}>

@@ -21,7 +21,10 @@ export interface Session {
   start: number // epoch ms
   end: number
   taskId: string | null
+  /** deep work (foco profundo) ou trabalho (reuniões, e-mails, tarefas leves). Sem valor = deep work. */
+  kind?: WorkKind
 }
+export type WorkKind = 'deep' | 'work'
 
 export interface Habit {
   id: string
@@ -144,7 +147,7 @@ export interface AppState {
   settings: Settings
   tasks: Task[]
   sessions: Session[]
-  timer: { startedAt: number | null; taskId: string | null }
+  timer: { startedAt: number | null; taskId: string | null; kind?: WorkKind }
   habits: Habit[]
   habitLog: Record<string, string[]>
   dayNotes: Record<string, DayNote>

@@ -235,12 +235,12 @@ export function Tile({
 }
 
 /* ---------- Modal (folha inferior no celular) ---------- */
-function Backdrop({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+function Backdrop({ onClose, children, full }: { onClose: () => void; children: ReactNode; full?: boolean }) {
   // enquanto o modal some, ele já não intercepta cliques
   const present = useIsPresent()
   return (
     <motion.div
-      className="modal-backdrop"
+      className={cx('modal-backdrop', full && 'full')}
       style={{ pointerEvents: present ? 'auto' : 'none' }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -259,12 +259,21 @@ export function Modal({
   title,
   children,
   wide,
+  full,
+  head,
+  actions,
 }: {
   open: boolean
   onClose: () => void
   title: string
   children: ReactNode
   wide?: boolean
+  /** ocupa a tela inteira */
+  full?: boolean
+  /** conteúdo do cabeçalho no lugar do título (ex.: breadcrumb) */
+  head?: ReactNode
+  /** botões extras ao lado do fechar */
+  actions?: ReactNode
 }) {
   const last = useRef(children)
   if (open) last.current = children
@@ -281,9 +290,10 @@ export function Modal({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <Backdrop onClose={onClose}>
+        <Backdrop onClose={onClose} full={full}>
           <motion.div
-            className={cx('modal', wide && 'wide')}
+            layout
+            className={cx('modal', wide && 'wide', full && 'full')}
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -293,10 +303,13 @@ export function Modal({
             transition={spring}
           >
             <header className="modal-head">
-              <h2>{title}</h2>
-              <IconBtn label="Fechar" onClick={onClose}>
-                <X size={18} />
-              </IconBtn>
+              {head ?? <h2>{title}</h2>}
+              <div className="modal-actions">
+                {actions}
+                <IconBtn label="Fechar" onClick={onClose}>
+                  <X size={18} />
+                </IconBtn>
+              </div>
             </header>
             <div className="modal-body">{last.current}</div>
           </motion.div>

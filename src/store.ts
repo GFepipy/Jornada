@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { AppState, Area, Goal, HealthDay, Task } from './types'
+import type { AppState, Area, Goal, HealthDay, Task, WorkKind } from './types'
 import { addDays, dateKey, nowMinutes, parseKey, todayKey, uid } from './lib/dates'
 
 const KEY = 'jornada:v1'
@@ -108,36 +108,57 @@ export const useApp = () => useSyncExternalStore(subscribe, getState)
 
 /* ================= Cronômetro ================= */
 
+export const kindOf = (x: { kind?: WorkKind }) => x.kind ?? 'deep'
+
 export function startTimer(taskId: string | null = null) {
   update((s) => {
     if (s.timer.startedAt) s.timer.taskId = taskId ?? s.timer.taskId
-    else s.timer = { startedAt: Date.now(), taskId }
+    else s.timer = { startedAt: Date.now(), taskId, kind: kindOf(s.timer) }
   })
+}
+
+/** Grava o trecho em andamento como sessão(ões) até `end`. */
+function closeSegment(s: AppState, end: number) {
+  const { startedAt, taskId } = s.timer
+  if (!startedAt) return
+  const kind = kindOf(s.timer)
+  // sessões que atravessam a meia-noite são divididas entre os dois dias
+  let a = startedAt
+  while (end - a >= 5000) {
+    const d = new Date(a)
+    const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
+    const b = Math.min(end, midnight)
+    s.sessions.push({ id: uid(), date: dateKey(d), start: a, end: b, taskId, kind })
+    a = b
+  }
 }
 
 export function stopTimer() {
   update((s) => {
-    const { startedAt, taskId } = s.timer
-    if (!startedAt) return
-    const end = Date.now()
-    // sessões que atravessam a meia-noite são divididas entre os dois dias
-    let a = startedAt
-    while (end - a >= 5000) {
-      const d = new Date(a)
-      const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
-      const b = Math.min(end, midnight)
-      s.sessions.push({ id: uid(), date: dateKey(d), start: a, end: b, taskId })
-      a = b
+    if (!s.timer.startedAt) return
+    closeSegment(s, Date.now())
+    s.timer = { startedAt: null, taskId: null, kind: kindOf(s.timer) }
+  })
+}
+
+/** Troca entre deep work e trabalho. Com o cronômetro rodando, o tempo até agora fica no tipo anterior. */
+export function setTimerKind(kind: WorkKind) {
+  update((s) => {
+    if (kindOf(s.timer) === kind) return
+    if (s.timer.startedAt) {
+      const now = Date.now()
+      closeSegment(s, now)
+      s.timer.startedAt = now
     }
-    s.timer = { startedAt: null, taskId: null }
+    s.timer.kind = kind
   })
 }
 
 /** Tempo de foco (ms) em um dia, incluindo a sessão em andamento. */
-export function focusMs(s: AppState, date: string, now = Date.now()) {
+export function focusMs(s: AppState, date: string, now = Date.now(), kind?: WorkKind) {
   let total = 0
-  for (const x of s.sessions) if (x.date === date) total += x.end - x.start
-  if (s.timer.startedAt) {
+  for (const x of s.sessions) if (x.date === date && (!kind || kindOf(x) === kind)) total += x.end - x.start
+  if (s.timer.startedAt && (!kind || kindOf(s.timer) === kind)) {
     const dayStart = parseKey(date).getTime()
     const dayEnd = dayStart + 86400000
     const a = Math.max(s.timer.startedAt, dayStart)

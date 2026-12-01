@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { GripVertical, Minus, Plus, X } from 'lucide-react'
 import type { Task } from '../../types'
-import { patchTask, update, useApp } from '../../store'
+import { kindOf, patchTask, update, useApp } from '../../store'
 import { fmtDur, fmtTime, hhmmToMin, minToHHMM, nowMinutes, parseKey, todayKey } from '../../lib/dates'
 import { AREAS } from '../../lib/meta'
 import { HOURS } from '../../components/Settings'
@@ -112,10 +112,10 @@ export function ScheduleCard({ date }: { date: string }) {
 
   // faixa de foco real (sessões gravadas + sessão em andamento)
   const dayMs = parseKey(date).getTime()
-  const strips = s.sessions.filter((x) => x.date === date).map((x) => ({ id: x.id, a: (x.start - dayMs) / 60000, b: (x.end - dayMs) / 60000, start: x.start, end: x.end }))
+  const strips = s.sessions.filter((x) => x.date === date).map((x) => ({ id: x.id, a: (x.start - dayMs) / 60000, b: (x.end - dayMs) / 60000, start: x.start, end: x.end, kind: kindOf(x) }))
   if (isToday && s.timer.startedAt) {
     const a = Math.max(s.timer.startedAt, dayMs)
-    strips.push({ id: 'live', a: (a - dayMs) / 60000, b: (now - dayMs) / 60000, start: a, end: now })
+    strips.push({ id: 'live', a: (a - dayMs) / 60000, b: (now - dayMs) / 60000, start: a, end: now, kind: kindOf(s.timer) })
   }
 
   const hours = HOURS.filter((h) => h >= dayStart && h <= dayEnd)
@@ -193,7 +193,7 @@ export function ScheduleCard({ date }: { date: string }) {
             {strips.map((x) => {
               const top = (clamp(x.a, dayStart, dayEnd) - dayStart) * PPM
               const h = (clamp(x.b, dayStart, dayEnd) - dayStart) * PPM - top
-              return h > 0 ? <i key={x.id} className={cx(x.id === 'live' && 'live')} style={{ top, height: Math.max(2, h) }} title={`Foco: ${fmtTime(x.start)} – ${fmtTime(x.end)}`} /> : null
+              return h > 0 ? <i key={x.id} className={cx(x.id === 'live' && 'live', x.kind)} style={{ top, height: Math.max(2, h) }} title={`${x.kind === 'work' ? 'Trabalho' : 'Deep work'}: ${fmtTime(x.start)} – ${fmtTime(x.end)}`} /> : null
             })}
           </div>
 
@@ -256,7 +256,7 @@ export function ScheduleCard({ date }: { date: string }) {
       <div className="sched-foot num">
         <span>{planned > 0 ? `${fmtDur(planned)} planejadas` : 'Adicione tarefas para montar o dia'}</span>
         <span className="sched-legend">
-          <i /> foco real
+          <i /> deep work <i className="work" /> trabalho
         </span>
       </div>
     </Card>
