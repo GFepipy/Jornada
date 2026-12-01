@@ -1,36 +1,54 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ListChecks } from 'lucide-react'
+import { AArrowDown, AArrowUp, Heading1, Heading2, ListChecks } from 'lucide-react'
 import { cx } from './ui'
 
 /**
- * Bloco de notas simples com checkboxes.
+ * Bloco de notas simples com títulos e checkboxes.
  *
  * É um único bloco editável (contenteditable), para que seleção, Ctrl+A, copiar e colar
- * funcionem entre linhas como num editor de texto comum. Cada linha é um <div class="nl">;
- * linhas de checkbox têm a classe "ck" e um quadradinho não editável no começo.
+ * funcionem entre linhas como num editor de texto comum. Cada linha é um <div class="nl">
+ * com a classe do seu tipo: "h1", "h2" ou "ck" (checkbox, com um quadradinho não editável).
  *
- * O texto continua salvo como texto puro; checkboxes usam "- [ ] item" / "- [x] item"
- * (o mesmo formato do Markdown), então anotações antigas continuam funcionando.
+ * O texto continua salvo como texto puro, no formato do Markdown:
+ * "# Título", "## Subtítulo", "- [ ] item", "- [x] item". Anotações antigas continuam funcionando.
  */
+type Kind = 'p' | 'h1' | 'h2' | 'ck'
 interface Line {
-  check: boolean
+  kind: Kind
   done: boolean
   text: string
 }
 
-const RE = /^\s*(?:[-*]\s*)?\[( |x|X)?\]\s?/
-const SHORTCUT = /^\s*(?:[-*]\s*)?\[\s?\]\s/
+const CK = /^\s*(?:[-*]\s*)?\[( |x|X)?\]\s?/
+const HEAD = /^(#{1,2})\s+/
+/** Atalhos digitados no começo de uma linha comum: "[] ", "# ", "## ". */
+const SHORTCUTS: [RegExp, Kind][] = [
+  [/^\s*(?:[-*]\s*)?\[\s?\]\s/, 'ck'],
+  [/^##\s/, 'h2'],
+  [/^#\s/, 'h1'],
+]
+
 const parse = (raw: string): Line[] =>
   raw.split('\n').map((l) => {
-    const m = l.match(RE)
-    return m ? { check: true, done: !!m[1] && m[1] !== ' ', text: l.slice(m[0].length) } : { check: false, done: false, text: l }
+    const c = l.match(CK)
+    if (c) return { kind: 'ck', done: !!c[1] && c[1] !== ' ', text: l.slice(c[0].length) }
+    const h = l.match(HEAD)
+    if (h) return { kind: h[1].length === 1 ? 'h1' : 'h2', done: false, text: l.slice(h[0].length) }
+    return { kind: 'p', done: false, text: l }
   })
-const serialize = (lines: Line[]) => lines.map((l) => (l.check ? `- [${l.done ? 'x' : ' '}] ${l.text}` : l.text)).join('\n')
+const PREFIX: Record<Kind, (l: Line) => string> = {
+  p: () => '',
+  h1: () => '# ',
+  h2: () => '## ',
+  ck: (l) => `- [${l.done ? 'x' : ' '}] `,
+}
+const serialize = (lines: Line[]) => lines.map((l) => PREFIX[l.kind](l) + l.text).join('\n')
+const plain = (text = ''): Line => ({ kind: 'p', done: false, text })
 
 /** Quantos itens marcados / total — para mostrar progresso fora do editor. */
 export function checklistCount(raw: string | undefined) {
   if (!raw) return { done: 0, total: 0 }
-  const lines = parse(raw).filter((l) => l.check)
+  const lines = parse(raw).filter((l) => l.kind === 'ck')
   return { done: lines.filter((l) => l.done).length, total: lines.length }
 }
 
@@ -38,7 +56,8 @@ export function checklistCount(raw: string | undefined) {
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const BOX = '<span class="nbox" contenteditable="false"></span>'
-const lineHtml = (l: Line) => `<div class="nl${l.check ? ' ck' : ''}${l.done ? ' done' : ''}">${l.check ? BOX : ''}${l.text ? esc(l.text) : '<br>'}</div>`
+const lineHtml = (l: Line) =>
+  `<div class="nl${l.kind === 'p' ? '' : ' ' + l.kind}${l.done ? ' done' : ''}">${l.kind === 'ck' ? BOX : ''}${l.text ? esc(l.text) : '<br>'}</div>`
 const render = (lines: Line[]) => lines.map(lineHtml).join('')
 
 /** Texto de um nó, tratando <br> e blocos internos como quebras de linha. */
@@ -58,19 +77,21 @@ function textOf(node: Node): string {
   return out
 }
 
+const kindOfEl = (el: HTMLElement | null): Kind =>
+  el?.classList.contains('ck') ? 'ck' : el?.classList.contains('h1') ? 'h1' : el?.classList.contains('h2') ? 'h2' : 'p'
+
 /** Lê as linhas a partir do DOM (tolera o que o navegador criar ao editar). */
 function readLines(root: HTMLElement): Line[] {
   const lines: Line[] = []
   root.childNodes.forEach((n) => {
     const el = n instanceof HTMLElement ? n : null
-    const check = !!el?.classList.contains('ck')
-    const done = !!el?.classList.contains('done')
+    const kind = kindOfEl(el)
+    const done = kind === 'ck' && !!el?.classList.contains('done')
     let t = textOf(n)
     if (t.endsWith('\n')) t = t.slice(0, -1) // <br> de linha vazia
-    const parts = t.split('\n')
-    parts.forEach((p, i) => lines.push(i === 0 ? { check, done, text: p } : { check: false, done: false, text: p }))
+    t.split('\n').forEach((p, i) => lines.push(i === 0 ? { kind, done, text: p } : plain(p)))
   })
-  return lines.length ? lines : [{ check: false, done: false, text: '' }]
+  return lines.length ? lines : [plain()]
 }
 
 /** O DOM está no formato esperado? (se não, é re-renderizado preservando o cursor) */
@@ -92,6 +113,8 @@ const lineOf = (root: HTMLElement, node: Node | null): HTMLElement | null => {
   while (node && node.parentNode !== root) node = node.parentNode
   return node instanceof HTMLElement ? node : null
 }
+const indexOf = (root: HTMLElement, el: Node) => Array.prototype.indexOf.call(root.childNodes, el) as number
+
 /** Posição do cursor como (linha, caractere). */
 function getCaret(root: HTMLElement) {
   const sel = getSelection()
@@ -102,8 +125,7 @@ function getCaret(root: HTMLElement) {
   const pre = document.createRange()
   pre.selectNodeContents(line)
   pre.setEnd(r.startContainer, r.startOffset)
-  const i = Array.prototype.indexOf.call(root.childNodes, line)
-  return { i, at: textOf(pre.cloneContents()).replace(/\n/g, '').length, line, collapsed: r.collapsed }
+  return { i: indexOf(root, line), at: textOf(pre.cloneContents()).replace(/\n/g, '').length, line, collapsed: r.collapsed }
 }
 function setCaret(root: HTMLElement, i: number, at: number) {
   const line = root.childNodes[Math.max(0, Math.min(i, root.childNodes.length - 1))] as HTMLElement | undefined
@@ -133,16 +155,39 @@ function setCaret(root: HTMLElement, i: number, at: number) {
   sel?.addRange(range)
 }
 
+/* ---------- Tamanho do texto (preferência deste aparelho) ---------- */
+
+const SIZES = [13, 14.5, 15.5, 17, 19, 22, 26]
+const SIZE_KEY = 'jornada:notes-size'
+const loadSize = () => {
+  try {
+    const n = Number(localStorage.getItem(SIZE_KEY))
+    return SIZES.includes(n) ? n : 15.5
+  } catch {
+    return 15.5
+  }
+}
+
 /* ---------- Componente ---------- */
 
 export function NotesEditor({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const root = useRef<HTMLDivElement>(null)
   const emitted = useRef<string | null>(null)
   const composing = useRef(false)
-  const [curCheck, setCurCheck] = useState(false)
+  const [curKind, setCurKind] = useState<Kind>('p')
   const [empty, setEmpty] = useState(!value)
+  const [size, setSize] = useState(loadSize)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+
+  const changeSize = (dir: number) => {
+    const i = SIZES.indexOf(size) + dir
+    if (!SIZES[i]) return
+    setSize(SIZES[i])
+    try {
+      localStorage.setItem(SIZE_KEY, String(SIZES[i]))
+    } catch {}
+  }
 
   const paint = (lines: Line[], caret?: { i: number; at: number } | null) => {
     const el = root.current!
@@ -151,7 +196,7 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
   }
   const emit = (lines: Line[]) => {
     const v = serialize(lines)
-    setEmpty(lines.length === 1 && !lines[0].text && !lines[0].check)
+    setEmpty(lines.length === 1 && !lines[0].text && lines[0].kind === 'p')
     if (v === emitted.current) return
     emitted.current = v
     onChangeRef.current(v)
@@ -161,8 +206,7 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
   useLayoutEffect(() => {
     if (value === emitted.current) return
     const el = root.current!
-    const focused = document.activeElement === el
-    const caret = focused ? getCaret(el) : null
+    const caret = document.activeElement === el ? getCaret(el) : null
     emitted.current = value
     paint(parse(value), caret)
     setEmpty(!value)
@@ -173,28 +217,41 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
   const apply = (lines: Line[], caret: { i: number; at: number }) => {
     paint(lines, caret)
     emit(lines)
-    setCurCheck(lines[caret.i]?.check ?? false)
+    setCurKind(lines[caret.i]?.kind ?? 'p')
   }
 
   const sync = () => {
     const el = root.current!
     const lines = readLines(el)
     const caret = getCaret(el)
-    // atalho "[] " no começo de uma linha comum vira checkbox
-    if (caret && !lines[caret.i]?.check) {
-      const m = lines[caret.i]?.text.match(SHORTCUT)
-      if (m) {
-        lines[caret.i] = { check: true, done: false, text: lines[caret.i].text.slice(m[0].length) }
-        return apply(lines, { i: caret.i, at: Math.max(0, caret.at - m[0].length) })
+    // atalhos no começo de uma linha comum: "[] " vira checkbox, "# " e "## " viram títulos
+    if (caret && lines[caret.i]?.kind === 'p') {
+      for (const [re, kind] of SHORTCUTS) {
+        const m = lines[caret.i].text.match(re)
+        if (m) {
+          lines[caret.i] = { kind, done: false, text: lines[caret.i].text.slice(m[0].length) }
+          return apply(lines, { i: caret.i, at: Math.max(0, caret.at - m[0].length) })
+        }
       }
     }
     if (!isClean(el)) paint(lines, caret)
     emit(lines)
-    if (caret) setCurCheck(lines[caret.i]?.check ?? false)
+    if (caret) setCurKind(lines[caret.i]?.kind ?? 'p')
   }
 
   useEffect(() => {
     const el = root.current!
+
+    const split = (lines: Line[], i: number, at: number) => {
+      const l = lines[i]
+      const next = lines.slice()
+      // depois de um título, a linha nova é texto comum; numa lista, continua sendo checkbox
+      const after: Line = l.kind === 'ck' ? { kind: 'ck', done: false, text: l.text.slice(at) } : plain(l.text.slice(at))
+      // Enter no começo de um título empurra o título para baixo
+      if (at === 0 && l.text && l.kind !== 'ck') next.splice(i, 1, plain(), l)
+      else next.splice(i, 1, { ...l, text: l.text.slice(0, at) }, after)
+      apply(next, { i: i + 1, at: 0 })
+    }
 
     const onBeforeInput = (e: InputEvent) => {
       if (composing.current) return
@@ -209,22 +266,22 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
         const sel = getSelection()
         if (sel && !sel.isCollapsed) {
           sel.deleteFromDocument()
-          return requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
             const c = getCaret(el)
-            const ls = readLines(el)
-            if (c) split(ls, c.i, c.at)
+            if (c) split(readLines(el), c.i, c.at)
           })
+          return
         }
         // Enter num checkbox vazio sai da lista
-        if (line.check && !line.text) return apply(lines.map((l, i) => (i === caret.i ? { ...l, check: false, done: false } : l)), { i: caret.i, at: 0 })
+        if (line.kind === 'ck' && !line.text) return apply(lines.map((l, i) => (i === caret.i ? plain() : l)), { i: caret.i, at: 0 })
         return split(lines, caret.i, caret.at)
       }
 
       if (e.inputType === 'deleteContentBackward' && caret.collapsed && caret.at === 0) {
-        if (line.check) {
-          // Backspace no começo de um checkbox volta a ser texto comum
+        if (line.kind !== 'p') {
+          // Backspace no começo de um título ou checkbox volta a ser texto comum
           e.preventDefault()
-          return apply(lines.map((l, i) => (i === caret.i ? { ...l, check: false, done: false } : l)), { i: caret.i, at: 0 })
+          return apply(lines.map((l, i) => (i === caret.i ? plain(l.text) : l)), { i: caret.i, at: 0 })
         }
         if (caret.i > 0) {
           e.preventDefault()
@@ -236,14 +293,7 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
       }
     }
 
-    const split = (lines: Line[], i: number, at: number) => {
-      const l = lines[i]
-      const next = lines.slice()
-      next.splice(i, 1, { ...l, text: l.text.slice(0, at) }, { check: l.check, done: false, text: l.text.slice(at) })
-      apply(next, { i: i + 1, at: 0 })
-    }
-
-    // colar sempre como texto puro; "- [ ]" no texto colado vira checkbox
+    // colar sempre como texto puro; "# ", "## " e "- [ ]" no texto colado viram títulos e checkboxes
     const onPaste = (e: ClipboardEvent) => {
       const text = e.clipboardData?.getData('text/plain')
       if (text == null) return
@@ -257,17 +307,18 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
       const parts = parse(text.replace(/\r\n?/g, '\n'))
       const before = l.text.slice(0, caret.at)
       const after = l.text.slice(caret.at)
-      const first = { ...l, text: before + parts[0].text, check: l.check || (parts[0].check && !before), done: l.check ? l.done : parts[0].done }
+      const keep = l.kind !== 'p' || before
+      const first: Line = keep ? { ...l, text: before + parts[0].text } : { ...parts[0], text: parts[0].text }
       const rest = parts.slice(1)
       const last = rest.length ? rest[rest.length - 1] : first
-      const caretAt = last.text.length
+      const caretAt = rest.length ? last.text.length : first.text.length
       if (rest.length) rest[rest.length - 1] = { ...last, text: last.text + after }
       else first.text += after
       lines.splice(caret.i, 1, first, ...rest)
-      apply(lines, { i: caret.i + rest.length, at: rest.length ? caretAt : before.length + parts[0].text.length })
+      apply(lines, { i: caret.i + rest.length, at: caretAt })
     }
 
-    // copiar mantendo os checkboxes no texto ("- [ ] item")
+    // copiar mantendo títulos e checkboxes no texto
     const onCopy = (e: ClipboardEvent) => {
       const sel = getSelection()
       if (!sel || sel.isCollapsed || !sel.rangeCount) return
@@ -301,7 +352,7 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
 
     const onSel = () => {
       const c = getCaret(el)
-      if (c) setCurCheck(!!c.line.classList.contains('ck'))
+      if (c) setCurKind(kindOfEl(c.line))
     }
 
     el.addEventListener('beforeinput', onBeforeInput)
@@ -321,8 +372,8 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /** Botão da barra: liga/desliga checkbox na linha do cursor (ou em todas as linhas selecionadas). */
-  const toggleCheck = () => {
+  /** Botões da barra: aplica (ou tira) um tipo na linha do cursor ou em todas as linhas selecionadas. */
+  const setKind = (kind: Kind) => {
     const el = root.current!
     const lines = readLines(el)
     const sel = getSelection()
@@ -333,24 +384,55 @@ export function NotesEditor({ value, onChange, placeholder }: { value: string; o
       const r = sel.getRangeAt(0)
       const la = lineOf(el, r.startContainer)
       const lb = lineOf(el, r.endContainer)
-      a = la ? Array.prototype.indexOf.call(el.childNodes, la) : a
-      b = lb ? Array.prototype.indexOf.call(el.childNodes, lb) : a
+      a = la ? indexOf(el, la) : a
+      b = lb ? indexOf(el, lb) : a
       const c = getCaret(el)
       if (c) caret = { i: c.i, at: c.at }
     }
-    const on = !lines.slice(a, b + 1).every((l) => l.check)
-    for (let i = a; i <= b; i++) lines[i] = { ...lines[i], check: on, done: false }
+    const off = lines.slice(a, b + 1).every((l) => l.kind === kind)
+    for (let i = a; i <= b; i++) lines[i] = { kind: off ? 'p' : kind, done: false, text: lines[i].text }
     el.focus()
     apply(lines, caret)
   }
 
+  const tool = (kind: Kind, label: string, icon: React.ReactNode, text?: string) => (
+    <button
+      type="button"
+      className={cx('btn ghost small tool', curKind === kind && 'on')}
+      aria-pressed={curKind === kind}
+      aria-label={label}
+      title={label}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => setKind(kind)}
+    >
+      {icon}
+      {text}
+    </button>
+  )
+
   return (
-    <div className="notes-editor">
+    <div className="notes-editor" style={{ '--notes-size': `${size}px` } as React.CSSProperties}>
       <div className="notes-toolbar">
-        <button type="button" className={cx('btn ghost small', curCheck && 'on')} onMouseDown={(e) => e.preventDefault()} onClick={toggleCheck}>
-          <ListChecks size={15} /> Checkbox
-        </button>
-        <span className="muted">ou digite [] e espaço</span>
+        {tool('h1', 'Título (digite # e espaço)', <Heading1 size={16} />)}
+        {tool('h2', 'Subtítulo (digite ## e espaço)', <Heading2 size={16} />)}
+        {tool('ck', 'Checkbox (digite [] e espaço)', <ListChecks size={15} />, ' Checkbox')}
+        <span className="grow" />
+        <div className="size-ctl" role="group" aria-label="Tamanho do texto">
+          <button type="button" className="icon-btn" aria-label="Diminuir texto" title="Diminuir texto" disabled={size === SIZES[0]} onMouseDown={(e) => e.preventDefault()} onClick={() => changeSize(-1)}>
+            <AArrowDown size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Aumentar texto"
+            title="Aumentar texto"
+            disabled={size === SIZES[SIZES.length - 1]}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => changeSize(1)}
+          >
+            <AArrowUp size={17} />
+          </button>
+        </div>
       </div>
       <div className="notes-area">
         {empty && <div className="notes-placeholder">{placeholder}</div>}
