@@ -1127,3 +1127,15 @@
     grid-template-columns: minmax(0, 1fr) 44px;
   }
 }
+
+/* quatro períodos: o seletor desce para uma linha própria quando falta espaço */
+.goals .card-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.goals .card-right {
+  max-width: 100%;
+}
+.goals-scope button {
+  padding: 0 10px;
+}

@@ -9,29 +9,43 @@ import { Card, Check, Empty, IconBtn, Item, List, Progress, Seg, cx, ease } from
 
 const SCOPE_KEY = 'jornada:goal-scope'
 
+/** Textos de cada período. */
+const SCOPES: Record<GoalScope, { tab: string; cur: string; prev: string; next: string; from: string; ask: string; add: string }> = {
+  semana: { tab: 'Semana', cur: 'Esta semana', prev: 'Semana passada', next: 'Próxima semana', from: 'da semana anterior', ask: 'O que precisa estar feito até o fim desta semana?', add: 'Nova meta da semana…' },
+  mes: { tab: 'Mês', cur: 'Este mês', prev: 'Mês passado', next: 'Próximo mês', from: 'do mês anterior', ask: 'Quais são as grandes metas deste mês?', add: 'Nova meta do mês…' },
+  trimestre: { tab: 'Trimestre', cur: 'Este trimestre', prev: 'Trimestre passado', next: 'Próximo trimestre', from: 'do trimestre anterior', ask: 'Onde você quer chegar até o fim deste trimestre?', add: 'Nova meta do trimestre…' },
+  ano: { tab: 'Ano', cur: 'Este ano', prev: 'Ano passado', next: 'Próximo ano', from: 'do ano anterior', ask: 'O que vai fazer deste ano um bom ano?', add: 'Nova meta do ano…' },
+}
+const SCOPE_ORDER: GoalScope[] = ['semana', 'mes', 'trimestre', 'ano']
+
 function periodLabel(scope: GoalScope, ref: string) {
-  if (scope === 'mes') {
-    const d = parseKey(ref)
-    return fmtMonth(d.getFullYear(), d.getMonth())
+  const d = parseKey(ref)
+  if (scope === 'mes') return fmtMonth(d.getFullYear(), d.getMonth())
+  if (scope === 'trimestre') {
+    const q = Math.floor(d.getMonth() / 3)
+    const m = (i: number) => new Date(2000, i, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
+    return `${q + 1}º tri ${d.getFullYear()} · ${m(q * 3)}–${m(q * 3 + 2)}`
   }
+  if (scope === 'ano') return String(d.getFullYear())
   const a = weekStart(ref)
   return `${fmtShort(a)} – ${fmtShort(addDays(a, 6))}`
 }
 function relative(scope: GoalScope, ref: string) {
-  const now = periodKey(scope, todayKey())
   const k = periodKey(scope, ref)
-  if (k === now) return scope === 'semana' ? 'Esta semana' : 'Este mês'
-  if (k === periodKey(scope, shiftPeriod(scope, todayKey(), -1))) return scope === 'semana' ? 'Semana passada' : 'Mês passado'
-  if (k === periodKey(scope, shiftPeriod(scope, todayKey(), 1))) return scope === 'semana' ? 'Próxima semana' : 'Próximo mês'
+  const t = SCOPES[scope]
+  if (k === periodKey(scope, todayKey())) return t.cur
+  if (k === periodKey(scope, shiftPeriod(scope, todayKey(), -1))) return t.prev
+  if (k === periodKey(scope, shiftPeriod(scope, todayKey(), 1))) return t.next
   return null
 }
 
-/** Metas da semana e do mês. O período acompanha o dia selecionado na página. */
+/** Metas da semana, do mês, do trimestre e do ano. O período acompanha o dia selecionado na página. */
 export function GoalsCard({ date, area: only }: { date: string; area?: Area }) {
   const s = useApp()
   const [scope, setScopeState] = useState<GoalScope>(() => {
     try {
-      return (localStorage.getItem(SCOPE_KEY) as GoalScope) || 'semana'
+      const v = localStorage.getItem(SCOPE_KEY) as GoalScope
+      return v in SCOPES ? v : 'semana'
     } catch {
       return 'semana'
     }
@@ -61,10 +75,10 @@ export function GoalsCard({ date, area: only }: { date: string; area?: Area }) {
     <Card
       className="goals"
       title="Metas"
-      right={<Seg<GoalScope> small value={scope} onChange={setScope} options={[{ value: 'semana', label: 'Semana' }, { value: 'mes', label: 'Mês' }]} />}
+      right={<Seg<GoalScope> small className="goals-scope" value={scope} onChange={setScope} options={SCOPE_ORDER.map((v) => ({ value: v, label: SCOPES[v].tab }))} />}
     >
       <div className="goals-period">
-        <IconBtn label={scope === 'semana' ? 'Semana anterior' : 'Mês anterior'} onClick={() => setOffset(offset - 1)}>
+        <IconBtn label={`Período anterior (${SCOPES[scope].tab.toLowerCase()})`} onClick={() => setOffset(offset - 1)}>
           <ChevronLeft size={16} />
         </IconBtn>
         <div className="grow goals-label">
@@ -75,7 +89,7 @@ export function GoalsCard({ date, area: only }: { date: string; area?: Area }) {
             </motion.div>
           </AnimatePresence>
         </div>
-        <IconBtn label={scope === 'semana' ? 'Próxima semana' : 'Próximo mês'} onClick={() => setOffset(offset + 1)}>
+        <IconBtn label={`Próximo período (${SCOPES[scope].tab.toLowerCase()})`} onClick={() => setOffset(offset + 1)}>
           <ChevronRight size={16} />
         </IconBtn>
       </div>
@@ -106,7 +120,7 @@ export function GoalsCard({ date, area: only }: { date: string; area?: Area }) {
 
       {goals.length === 0 && (
         <Empty icon={<Flag size={22} strokeWidth={1.5} />}>
-          {scope === 'semana' ? 'O que precisa estar feito até o fim desta semana?' : 'Quais são as grandes metas deste mês?'}
+          {SCOPES[scope].ask}
         </Empty>
       )}
 
@@ -114,7 +128,7 @@ export function GoalsCard({ date, area: only }: { date: string; area?: Area }) {
         <button type="button" className="carry" onClick={() => carryGoals(prevKey, key, only)}>
           <span>
             <RotateCcw size={14} />
-            {pendingPrev} {pendingPrev === 1 ? 'meta pendente' : 'metas pendentes'} {scope === 'semana' ? 'da semana anterior' : 'do mês anterior'} — trazer para cá
+            {pendingPrev} {pendingPrev === 1 ? 'meta pendente' : 'metas pendentes'} {SCOPES[scope].from} — trazer para cá
           </span>
         </button>
       )}
@@ -127,7 +141,7 @@ export function GoalsCard({ date, area: only }: { date: string; area?: Area }) {
           setText('')
         }}
       >
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={scope === 'semana' ? 'Nova meta da semana…' : 'Nova meta do mês…'} aria-label="Nova meta" />
+        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={SCOPES[scope].add} aria-label="Nova meta" />
         {!only && (
           <select className="select" value={area} onChange={(e) => setArea(e.target.value as Area)} aria-label="Área">
             {AREA_ORDER.map((a) => (

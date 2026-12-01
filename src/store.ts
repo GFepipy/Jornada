@@ -298,19 +298,27 @@ export function dayStats(s: AppState, date: string, focusMin: number): DayStats 
 
 /* ================= Metas da semana e do mês ================= */
 
-export type GoalScope = 'semana' | 'mes'
+export type GoalScope = 'semana' | 'mes' | 'trimestre' | 'ano'
 
 /** Segunda-feira da semana que contém a data. */
 export const weekStart = (date: string) => {
   const d = parseKey(date)
   return addDays(date, -((d.getDay() + 6) % 7))
 }
-export const periodKey = (scope: GoalScope, date: string) => (scope === 'semana' ? `S:${weekStart(date)}` : `M:${date.slice(0, 7)}`)
+/** Chaves: "S:2026-11-30" (segunda-feira), "M:2026-11", "T:2026-4" (trimestre), "A:2026". */
+export const periodKey = (scope: GoalScope, date: string) => {
+  if (scope === 'semana') return `S:${weekStart(date)}`
+  if (scope === 'mes') return `M:${date.slice(0, 7)}`
+  if (scope === 'trimestre') return `T:${date.slice(0, 4)}-${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`
+  return `A:${date.slice(0, 4)}`
+}
 /** Data de referência do período anterior/seguinte. */
 export const shiftPeriod = (scope: GoalScope, date: string, n: number) => {
   if (scope === 'semana') return addDays(weekStart(date), 7 * n)
   const d = parseKey(date)
-  return dateKey(new Date(d.getFullYear(), d.getMonth() + n, 1))
+  const months = scope === 'mes' ? 1 : scope === 'trimestre' ? 3 : 12
+  const start = scope === 'mes' ? d.getMonth() : scope === 'trimestre' ? d.getMonth() - (d.getMonth() % 3) : 0
+  return dateKey(new Date(d.getFullYear(), start + months * n, 1))
 }
 
 export function addGoal(key: string, text: string, area: Area = 'pessoal') {
